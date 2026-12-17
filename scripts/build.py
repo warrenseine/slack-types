@@ -134,6 +134,13 @@ _CELL_VALUE_FIELD = re.compile(
 _CELL_MESSAGE_FIELD = re.compile(
     r"^(?P<indent> +)message: (?P<cls>[A-Z][A-Za-z0-9]*) \| None = None$", re.MULTILINE
 )
+# Block Kit elements declare ``type``; legacy attachments (whose top-level
+# ``fallback`` is documented as plain text) never do.
+_BLOCK_KIT_TYPE_MARKER = re.compile(r"^    type: ", re.MULTILINE)
+_ELEMENT_FALLBACK_FIELD = re.compile(
+    r"^(?P<indent> +)fallback: str \| None = None$", re.MULTILINE
+)
+_TYPING_IMPORT = re.compile(r"^from typing import (?P<names>.+)$", re.MULTILINE)
 
 
 def _harden_list_record_cells(src: str) -> str:
@@ -149,6 +156,33 @@ def _harden_list_record_cells(src: str) -> str:
         )
 
     return _CLASS_BLOCK.sub(widen, src)
+
+
+def _harden_block_kit_fallbacks(src: str) -> str:
+    def widen(match: re.Match[str]) -> str:
+        block = match.group(0)
+        if not _BLOCK_KIT_TYPE_MARKER.search(block):
+            return block
+        return _ELEMENT_FALLBACK_FIELD.sub(
+            r"\g<indent>fallback: str | Dict[str, Any] | None = None", block
+        )
+
+    hardened = _CLASS_BLOCK.sub(widen, src)
+    if hardened == src:
+        return src
+    return _ensure_typing_names(hardened, {"Any", "Dict"})
+
+
+def _ensure_typing_names(src: str, names: set[str]) -> str:
+    match = _TYPING_IMPORT.search(src)
+    if match is None:
+        pydantic = re.search(r"^from pydantic import .+\n", src, re.MULTILINE)
+        assert pydantic is not None, "generated module lacks a pydantic import"
+        line = f"from typing import {', '.join(sorted(names))}\n"
+        return src[: pydantic.end()] + line + src[pydantic.end() :]
+    present = {n.strip() for n in match.group("names").split(",")}
+    merged = ", ".join(sorted(present | names))
+    return src[: match.start()] + f"from typing import {merged}" + src[match.end() :]
 
 
 def _harden_generated(path: Path) -> None:
@@ -167,6 +201,11 @@ def _harden_generated(path: Path) -> None:
       ``bool`` and date columns an epoch ``int``, while the samples only ever
       captured strings. ``message`` columns hold a list of linked messages,
       not the single object the samples imply.
+    - Block Kit element ``fallback`` is plain text in the samples, but app
+      unfurl blocks under ``attachments[].blocks[]`` ship a
+      ``rich_text_section`` object there. Widen to ``str | Dict[str, Any]`` in
+      classes declaring ``type`` — legacy attachments' own ``fallback`` stays
+      ``str``.
 
     Runs after datamodel-codegen so it survives every regeneration — the
     exhaustive backstop the per-sample fixtures could only patch one shape
@@ -178,6 +217,7 @@ def _harden_generated(path: Path) -> None:
         r"\g<indent>\g<name>: str | \g<cls> | None = None", src
     )
     src = _harden_list_record_cells(src)
+    src = _harden_block_kit_fallbacks(src)
     path.write_text(src)
 
 

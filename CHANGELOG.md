@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.2.7
+
+- **Block Kit element `fallback`** — accept a `rich_text_section` object on
+  `fallback` in Block Kit element classes. Slack ships app-unfurl blocks under
+  `messages[].attachments[].blocks[].elements[]` whose `fallback` is a
+  `rich_text_section` rather than plain text, but the generated model typed it
+  as `str` only. Channel backfill failed on a thread reply with
+
+  ```
+  messages.3.attachments.0.blocks.0.elements.1.fallback
+    Input should be a valid string [type=string_type, input_value={'type': 'rich_text_secti...tyle': {'bold': True}}]}, input_type=dict]
+  ```
+
+  — dropping the whole `conversations.replies` page and wedging the channel on
+  every retry (ENG-6655).
+
+  Handled by a fourth rule in the `scripts/build.py` hardening pass, scoped to
+  classes declaring `type` (Block Kit elements): `fallback: str | None` becomes
+  `str | Dict[str, Any] | None`. Legacy attachments, whose own top-level
+  `fallback` is documented as plain text and which never declare `type`, stay
+  `str`. The pass adds `Any` / `Dict` to the module's `typing` import when
+  missing.
+
 ## 1.2.6
 
 - **Slack List record cells** — accept `bool` / `int` on
