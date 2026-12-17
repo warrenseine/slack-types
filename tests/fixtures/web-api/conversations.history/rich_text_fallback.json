@@ -1,0 +1,45 @@
+{
+  "ok": true,
+  "messages": [
+    {
+      "type": "message",
+      "ts": "1797476401.000100",
+      "thread_ts": "1797476300.000100",
+      "user": "U0990SYCWDQ",
+      "text": "App unfurl with a rich-text element fallback",
+      "attachments": [
+        {
+          "id": 1,
+          "color": "4a154b",
+          "fallback": "App unfurl",
+          "blocks": [
+            {
+              "type": "context",
+              "block_id": "ctx-fallback",
+              "elements": [
+                {"type": "mrkdwn", "text": "*Status*  Open"},
+                {
+                  "type": "image",
+                  "image_url": "https://example.com/icon.png",
+                  "alt_text": "Status icon",
+                  "fallback": {
+                    "type": "rich_text_section",
+                    "elements": [
+                      {"type": "text", "text": "Open", "style": {"bold": true}}
+                    ]
+                  }
+                },
+                {
+                  "type": "image",
+                  "image_url": "https://example.com/icon.png",
+                  "alt_text": "Status icon",
+                  "fallback": "16x16px image"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
